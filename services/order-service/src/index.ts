@@ -1,5 +1,6 @@
 import { Elysia, t } from "elysia";
 import { cors } from "@elysiajs/cors";
+import { swagger } from "@elysiajs/swagger";
 import { db } from "./db";
 import { orders } from "./db/schema";
 import { eq } from "drizzle-orm";
@@ -17,6 +18,21 @@ interface CatalogLens {
 
 const app = new Elysia()
   .use(cors())
+  .use(
+    swagger({
+      documentation: {
+        info: {
+          title: "Order Service API",
+          version: "1.0.0",
+          description: "API for managing lens rental orders",
+        },
+        tags: [
+          { name: "Orders", description: "Order management endpoints" },
+          { name: "Health", description: "Health check" },
+        ],
+      },
+    }),
+  )
   .post(
     "/api/orders",
     async ({ body }) => {
@@ -29,7 +45,6 @@ const app = new Elysia()
         });
       }
       const lens = (await lensResponse.json()) as CatalogLens;
-
       const start = new Date(body.startDate);
       const end = new Date(body.endDate);
       const days = Math.ceil(
@@ -42,7 +57,6 @@ const app = new Elysia()
         );
       }
       const totalPrice = (days * parseFloat(lens.dayPrice)).toFixed(2);
-
       const [order] = await db
         .insert(orders)
         .values({
@@ -65,14 +79,12 @@ const app = new Elysia()
           { status: 500 },
         );
       }
-
       await publishEvent("order.placed", {
         orderId: order.id,
         customerName: body.customerName,
         customerEmail: body.customerEmail,
         lensName: lens.modelName,
       });
-
       return new Response(JSON.stringify(order), { status: 201 });
     },
     {
@@ -83,22 +95,50 @@ const app = new Elysia()
         startDate: t.String(),
         endDate: t.String(),
       }),
+      detail: {
+        tags: ["Orders"],
+        summary: "Create a new order",
+        description:
+          "Creates a new lens rental order. Fetches lens data from catalog service, calculates total price, and publishes an order.placed event.",
+      },
     },
   )
-  .get("/api/orders", async () => db.select().from(orders))
-  .get("/api/orders/:id", async ({ params }) => {
-    const results = await db
-      .select()
-      .from(orders)
-      .where(eq(orders.id, params.id));
-    if (!results[0]) {
-      return new Response(JSON.stringify({ error: "Order not found" }), {
-        status: 404,
-      });
-    }
-    return results[0];
+  .get("/api/orders", async () => db.select().from(orders), {
+    detail: {
+      tags: ["Orders"],
+      summary: "Get all orders",
+      description: "Returns a list of all rental orders",
+    },
   })
-  .get("/health", () => ({ status: "ok", service: "order-service" }))
+  .get(
+    "/api/orders/:id",
+    async ({ params }) => {
+      const results = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.id, params.id));
+      if (!results[0]) {
+        return new Response(JSON.stringify({ error: "Order not found" }), {
+          status: 404,
+        });
+      }
+      return results[0];
+    },
+    {
+      detail: {
+        tags: ["Orders"],
+        summary: "Get order by ID",
+        description: "Returns a single order by its UUID",
+      },
+    },
+  )
+  .get("/health", () => ({ status: "ok", service: "order-service" }), {
+    detail: {
+      tags: ["Health"],
+      summary: "Health check",
+      description: "Returns service health status",
+    },
+  })
   .listen(3002);
 
 console.log(`Order Service running on port ${app.server?.port}`);

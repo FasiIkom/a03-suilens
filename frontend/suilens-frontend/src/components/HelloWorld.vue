@@ -3,22 +3,20 @@
     <v-card>
       <v-card-title>Live Order Notifications</v-card-title>
       <v-divider></v-divider>
-
       <v-card-text class="py-6" style="min-height: 500px">
         <div
-          v-if="notifications.length === 0"
+          v-if="props.notifications.length === 0"
           class="text-center text-grey py-8"
         >
           <p class="text-sm">No notifications yet</p>
         </div>
-
         <div v-else>
           <div
-            v-for="(notification, index) in notifications"
+            v-for="(notification, index) in props.notifications"
             :key="index"
             class="mb-4 pb-4"
             :style="
-              index < notifications.length - 1
+              index < props.notifications.length - 1
                 ? 'border-bottom: 1px solid #eee;'
                 : ''
             "
@@ -33,9 +31,8 @@
           </div>
         </div>
       </v-card-text>
-
-      <v-divider v-if="notifications.length > 0"></v-divider>
-      <v-card-actions v-if="notifications.length > 0">
+      <v-divider v-if="props.notifications.length > 0"></v-divider>
+      <v-card-actions v-if="props.notifications.length > 0">
         <v-spacer></v-spacer>
         <v-btn size="small" variant="text" @click="clearNotifications">
           Clear
@@ -46,9 +43,12 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
-
-const notifications = ref([]);
+const props = defineProps({
+  notifications: {
+    type: Array,
+    default: () => [],
+  },
+});
 
 function formatTime(timestamp) {
   const date = new Date(timestamp);
@@ -60,6 +60,6 @@ function formatTime(timestamp) {
 }
 
 function clearNotifications() {
-  notifications.value = [];
+  props.notifications.splice(0);
 }
 </script>
